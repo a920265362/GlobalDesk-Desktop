@@ -1,0 +1,37 @@
+name: Publish Windows 1.8 stable
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/promote-windows-release.yml']
+permissions:
+  contents: write
+jobs:
+  release:
+    if: github.repository == 'a920265362/GlobalDesk-Desktop'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Publish the verified RC29 installer as Windows 1.8
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view v1.8.0 --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "Stable version already exists."
+            exit 0
+          fi
+          mkdir -p package
+          cd package
+          gh release download v1.8.0-rc.29 --repo "$GITHUB_REPOSITORY" --pattern GlobalDesk_Setup.exe
+          echo '9f4ad439090a7ef647f458999bc8c8b719d6dc24839b337eca86c4666242c41e  GlobalDesk_Setup.exe' | sha256sum -c -
+          cat > notes.md <<'EOF'
+          GlobalDesk 1.8 — Windows x64
+
+          Promotes the existing, tested RC29 installer without changing its bytes. Includes RDP, SSH, optional SFTP, saved credentials, device group renaming and display fixes.
+
+          Windows 10/11 x64; .NET Framework 4.8 and WebView2 Runtime required. RDP behavior varies by system and third-party antivirus compatibility is not certified. macOS is a separate preview.
+
+          SHA-256: 9f4ad439090a7ef647f458999bc8c8b719d6dc24839b337eca86c4666242c41e
+          EOF
+          gh release create v1.8.0 GlobalDesk_Setup.exe --repo "$GITHUB_REPOSITORY" --target eb4b0547c7ea00bf01e99c4376d8ed050eb64cd3 --title "GlobalDesk 1.8 - Windows x64" --notes-file notes.md --latest
