@@ -1,8 +1,18 @@
-# GlobalDesk
+# GlobalDesk — Windows RDP, SSH & SFTP Client
 
-在同一个 Windows 窗口管理远程电脑和 Linux 服务器。双击设备卡片后，Windows 电脑打开远程桌面，Linux 服务器打开 SSH 终端和 SFTP 文件区。可以在多个会话和设备主页之间切换。
+**免费的 Windows 远程连接管理器 | Free Windows remote connection manager**
 
-**[直接下载 Windows 安装包（1.8 RC1，5.2 MB）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_1.8_Setup.exe)**
+GlobalDesk 将 Windows 远程桌面（RDP）、Linux SSH 终端和 SFTP 文件传输整合到同一个桌面应用中。适合管理家用电脑、办公电脑、Windows Server、Linux 云服务器及 VPS，无需在多个客户端之间反复切换。
+
+GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux SSH terminals and SFTP file transfers in one tabbed workspace. It is designed for home computers, workstations, Windows Server, cloud servers and VPS administration.
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Windows](https://img.shields.io/badge/Platform-Windows%2010%20%2F%2011-blue)](https://github.com/a920265362/GlobalDesk-Desktop/releases)
+[![GitHub Releases](https://img.shields.io/github/v/release/a920265362/GlobalDesk-Desktop?include_prereleases&label=Release)](https://github.com/a920265362/GlobalDesk-Desktop/releases)
+
+## 下载 / Download
+
+**[直接下载当前公开测试版 Windows 安装包（1.8 RC1，5.2 MB）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_1.8_Setup.exe)**
 
 [备用下载（仓库文件）](https://github.com/a920265362/GlobalDesk-Desktop/raw/refs/heads/main/GlobalDesk_1.8_Setup.exe) · [免安装连接信息工具](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_GetInfo.exe) · [本版说明与 SHA-256 校验值](https://github.com/a920265362/GlobalDesk-Desktop/releases/tag/v1.8.0-rc.1)
 
@@ -10,7 +20,24 @@
 
 ![GlobalDesk 设备主页](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-home.png)
 
-## 安装
+> 当前公开下载为候选测试版本（release candidate），不是所有 Windows 环境均已实机验证。后续公开版本请以 Releases 为准。Current public download is a release candidate; check Releases for new public versions.
+
+## 核心功能 / Features
+
+| 功能 | Features |
+| --- | --- |
+| Windows 远程桌面 | Embedded Remote Desktop (RDP) |
+| Linux 服务器管理 | SSH terminal with password or private-key authentication |
+| 远程文件上传下载 | SFTP file browser, upload and download |
+| 多标签会话 | Multiple connection tabs and device homepage |
+| 本地设备分组与收藏 | Device groups, favorites and recent connections |
+| 本地凭据保护 | Windows Credential Manager and DPAPI |
+| 本机连接信息工具 | Portable connection information helper |
+| 系统客户端备用入口 | Native Windows RDP and OpenSSH fallback |
+
+适合开发者、运维人员、站长、跨境业务人员，以及需要管理多台电脑或 VPS 的个人用户。GlobalDesk 不是 VPN、内网穿透或无人授权远控服务；连接需要已有网络可达性和合法授权。
+
+## 安装 / Installation
 
 1. 点击上方「直接下载 Windows 安装包」，双击 `GlobalDesk_1.8_Setup.exe` 安装。已有旧版的用户可直接升级，设备数据保存在当前用户的本地目录。
 2. 在 Windows 10/11 上使用 .NET Framework 4.8。内嵌 SSH 终端需要 Microsoft Edge WebView2 Runtime。系统 SSH 入口使用 Windows 可选功能中的 OpenSSH 客户端。
@@ -44,6 +71,24 @@
 
 GitHub Actions 使用 Windows 测试设备编辑、凭据切换、SSH 参数、组件加载及安装卸载，并在 Linux 临时 SSH 服务上检查密钥登录。发布说明列出该版本已实测的路径及仍需实机验证的项目。
 
-## 反馈
+## 常见问题 / FAQ
+
+**可以替代多个远程连接工具吗？** GlobalDesk 将 RDP、SSH 与 SFTP 集成到一个工作区；对于 SSH 跳板、代理等高级场景，可使用系统客户端，不宣称兼容所有第三方客户端功能。
+
+**需要注册账号或搭建中转服务吗？** 当前连接管理和凭据保存在本机。远程连接使用现有网络路径；跨网络连接仍需可达的服务器地址或自有组网方案。
+
+**SSH 连接失败怎么办？** 检查协议、端口、账号、网络可达性和 WebView2 Runtime；也可用系统 OpenSSH 对照排查。首次连接请核对主机指纹。
+
+**远程桌面无法显示怎么办？** 可使用系统客户端对照连接。请提交 Windows 版本、软件版本及脱敏错误信息，不要提交密码、私钥或真实设备凭据。
+
+## English quick start
+
+1. Download the Windows installer from [Releases](https://github.com/a920265362/GlobalDesk-Desktop/releases). Install .NET Framework 4.8 and Microsoft Edge WebView2 Runtime if required.
+2. Add a Windows RDP device or a Linux SSH server. The target must be reachable and you must have permission to connect.
+3. Enter the host, port and account; save credentials locally if needed. Verify the SSH host fingerprint on first connection.
+4. Open a connection tab. For Linux, use SFTP to browse and transfer files. For advanced network configurations, try the native system client.
+5. Report reproducible problems in [Issues](https://github.com/a920265362/GlobalDesk-Desktop/issues). Never include secrets in bug reports.
+
+## 反馈 / Issues
 
 提交问题时请注明 GlobalDesk 与 Windows 版本、连接方式和错误文字。示例可使用 `192.0.2.10` 或 `vps.example.com` 等占位地址。请在截图中遮住真实设备资料、密码和私钥。
