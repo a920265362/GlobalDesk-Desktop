@@ -2,13 +2,17 @@
 
 在同一个 Windows 窗口管理远程电脑和 Linux 服务器。双击设备卡片后，Windows 电脑打开远程桌面，Linux 服务器打开 SSH 终端和 SFTP 文件区。可以在多个会话和设备主页之间切换。
 
-[下载 Windows 安装包及查看更新](https://github.com/a920265362/GlobalDesk-Desktop/releases) · [使用许可](LICENSE) · [第三方组件](THIRD-PARTY.md)
+**[直接下载 Windows 安装包（1.8 RC1，5.2 MB）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_1.8_Setup.exe)**
+
+[备用下载（仓库文件）](https://github.com/a920265362/GlobalDesk-Desktop/raw/refs/heads/main/GlobalDesk_1.8_Setup.exe) · [免安装连接信息工具](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_GetInfo.exe) · [本版说明与 SHA-256 校验值](https://github.com/a920265362/GlobalDesk-Desktop/releases/tag/v1.8.0-rc.1)
+
+[全部版本](https://github.com/a920265362/GlobalDesk-Desktop/releases) · [使用许可](LICENSE) · [第三方组件](THIRD-PARTY.md)
 
 ![GlobalDesk 设备主页](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-home.png)
 
 ## 安装
 
-1. 在 Releases 下载 GlobalDesk 安装程序，双击安装。已有旧版的用户可直接升级，设备数据保存在当前用户的本地目录。
+1. 点击上方「直接下载 Windows 安装包」，双击 `GlobalDesk_1.8_Setup.exe` 安装。已有旧版的用户可直接升级，设备数据保存在当前用户的本地目录。
 2. 在 Windows 10/11 上使用 .NET Framework 4.8。内嵌 SSH 终端需要 Microsoft Edge WebView2 Runtime。系统 SSH 入口使用 Windows 可选功能中的 OpenSSH 客户端。
 3. 启动后点「新建设备」。首次打开时，左下角会显示本机连接信息，之后可展开复制。
 
