@@ -12,6 +12,13 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 
 ## 下载 / Download
 
+| 平台 / Platform | 下载 / Download |
+| --- | --- |
+| Windows x64 | [RC29 EXE](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.29/GlobalDesk_Setup.exe) |
+| macOS 13+ | [macOS 预览版说明 / Preview documentation](macos/README.md) · [Releases](https://github.com/a920265362/GlobalDesk-Desktop/releases) |
+
+macOS 预览版为独立 SwiftUI 客户端，使用外部系统客户端连接；尚不具备 Windows 版的内嵌会话和密码保存功能。Mac DMG 在通过构建与测试后发布。Windows 版本保持独立。
+
 **[下载 Windows 安装包 / Download Windows installer](https://github.com/a920265362/GlobalDesk-Desktop/releases)**
 
 [全部版本](https://github.com/a920265362/GlobalDesk-Desktop/releases) · [使用许可](LICENSE) · [第三方组件](THIRD-PARTY.md)

@@ -1,0 +1,61 @@
+name: Build macOS preview
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['macos/**', '.github/workflows/build-macos.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build universal app and disk image
+        run: bash macos/build.sh
+      - name: Verify and test mounted disk image
+        shell: bash
+        run: |
+          set -euo pipefail
+          mountpoint="$(mktemp -d)"
+          trap 'hdiutil detach "$mountpoint" || true; rmdir "$mountpoint" || true' EXIT
+          hdiutil attach macos/dist/GlobalDesk-macOS.dmg -readonly -nobrowse -mountpoint "$mountpoint"
+          app="$RUNNER_TEMP/GlobalDesk.app"
+          ditto "$mountpoint/GlobalDesk.app" "$app"
+          codesign --verify --strict "$app"
+          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/GlobalDesk"
+          "$app/Contents/MacOS/GlobalDesk" --self-test
+          marker="$RUNNER_TEMP/globaldesk-ui-ready"
+          open -n "$app" --args --ui-smoke "$marker"
+          for i in $(seq 1 30); do
+            if test -s "$marker"; then break; fi
+            sleep 1
+          done
+          test -s "$marker"
+          shasum -a 256 macos/dist/GlobalDesk-macOS.dmg
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalDesk-macOS-DMG
+          path: macos/dist/GlobalDesk-macOS.dmg
+          if-no-files-found: error
+  release:
+    needs: build
+    if: github.repository == 'a920265362/GlobalDesk-Desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'macOS preview 0.1.0')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: GlobalDesk-macOS-DMG
+          path: package
+      - name: Publish macOS preview separately from Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd package
+          checksum="$(sha256sum GlobalDesk-macOS.dmg | cut -d ' ' -f 1)"
+          printf 'macOS 13+ universal preview (Apple Silicon and Intel).\n\nNative device management; opens SSH/SFTP in macOS Terminal and RDP via an installed compatible client such as Microsoft Windows App. No embedded sessions or password vault yet.\n\nCloud tests verify packaging, installed application launch, local profiles and SSH argument assembly; live remote connections and Intel hardware execution are not certified. Ad-hoc signed, not Apple Developer ID signed or notarized.\n\nSHA-256: %s\n' "$checksum" > notes.md
+          gh release create macos-v0.1.0-preview.1 GlobalDesk-macOS.dmg --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --latest=false --title "GlobalDesk macOS 0.1 Preview" --notes-file notes.md
