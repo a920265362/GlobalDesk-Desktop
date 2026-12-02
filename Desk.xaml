@@ -1,0 +1,92 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:shell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
+        Title="GlobalDesk" Width="1300" Height="805" MinWidth="1000" MinHeight="620"
+        WindowStartupLocation="CenterScreen" Background="#0C1017" Foreground="#EFF3F9"
+        FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14" UseLayoutRounding="True"
+        SnapsToDevicePixels="True" TextOptions.TextFormattingMode="Ideal" TextOptions.TextRenderingMode="Grayscale">
+  <shell:WindowChrome.WindowChrome>
+    <shell:WindowChrome CaptionHeight="34" ResizeBorderThickness="5" GlassFrameThickness="0" CornerRadius="0" UseAeroCaptionButtons="False"/>
+  </shell:WindowChrome.WindowChrome>
+  <Window.Resources>
+    <Style TargetType="Button">
+      <Setter Property="Foreground" Value="#E7ECF5"/><Setter Property="Background" Value="#191F29"/>
+      <Setter Property="BorderBrush" Value="#37404D"/><Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="Padding" Value="12,6"/><Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button">
+        <Border x:Name="btn" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7" Padding="{TemplateBinding Padding}">
+          <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center"/>
+        </Border>
+        <ControlTemplate.Triggers>
+          <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="btn" Property="BorderBrush" Value="#66A6F8"/></Trigger>
+          <Trigger Property="IsPressed" Value="True"><Setter TargetName="btn" Property="Opacity" Value="0.8"/></Trigger>
+          <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="btn" Property="BorderBrush" Value="#84BAFF"/></Trigger>
+          <Trigger Property="IsEnabled" Value="False"><Setter TargetName="btn" Property="Opacity" Value="0.45"/></Trigger>
+        </ControlTemplate.Triggers>
+      </ControlTemplate></Setter.Value></Setter>
+    </Style>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#181E28"/><Setter Property="Foreground" Value="#F4F6FC"/><Setter Property="CaretBrush" Value="White"/><Setter Property="BorderBrush" Value="#45505F"/><Setter Property="Padding" Value="9,6"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+  </Window.Resources>
+  <Grid Background="#0C1017">
+    <Grid.RowDefinitions><RowDefinition Height="41"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+    <Border Background="#151922" BorderBrush="#303745" BorderThickness="0,0,0,1">
+      <DockPanel Margin="14,0,4,0">
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
+          <Button Name="Minimize" Content="─" Width="44" Background="Transparent" BorderThickness="0"/>
+          <Button Name="Maximize" Content="□" Width="44" Background="Transparent" BorderThickness="0"/>
+          <Button Name="CloseWindow" Content="×" Width="44" Background="Transparent" BorderThickness="0" FontSize="18"/>
+        </StackPanel>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center"><Image Name="TitleIcon" Width="21" Height="21"/><TextBlock Text="GlobalDesk" Margin="8,0,0,0" FontFamily="Segoe UI" FontSize="15"/></StackPanel>
+      </DockPanel>
+    </Border>
+    <Border Grid.Row="1" Name="SessionBar" Visibility="Collapsed" Background="#121A26" Padding="12,4">
+      <DockPanel><Button Name="DeviceHome" DockPanel.Dock="Left" Content="我的设备" Margin="0,0,7,0"/>
+        <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled"><StackPanel Name="SessionTabs" Orientation="Horizontal"/></ScrollViewer>
+      </DockPanel>
+    </Border>
+    <Grid Grid.Row="2" Name="DeviceHomeBody">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="19*"/><ColumnDefinition Width="53*"/><ColumnDefinition Width="28*"/></Grid.ColumnDefinitions>
+      <Border Background="#0E1219" BorderBrush="#303744" BorderThickness="0,0,1,0" Padding="14,21,12,16">
+        <DockPanel>
+          <Expander DockPanel.Dock="Bottom" Name="LocalCard" Header="本机连接信息" Foreground="#BECADA" Padding="1" Margin="0,10,0,1">
+            <StackPanel Margin="7,8,0,0">
+              <TextBlock Name="LocalSummary" Foreground="#B5C3D6" FontSize="12" TextWrapping="Wrap" Margin="2,0,0,7"/>
+              <Button Name="QuickCopy" Content="复制局域网连接信息" HorizontalContentAlignment="Left"/>
+              <Button Name="Settings" Content="异地连接 / 更多地址" HorizontalContentAlignment="Left" Background="Transparent" BorderThickness="0"/>
+            </StackPanel>
+          </Expander>
+          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel>
+            <Viewbox Stretch="Uniform" StretchDirection="DownOnly" HorizontalAlignment="Left" Margin="8,0,0,27"><StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+              <Image Name="BrandIcon" Width="38" Height="38"/><TextBlock Text="GlobalDesk" FontFamily="Segoe UI" FontWeight="SemiBold" FontSize="24" Margin="10,0,0,0" VerticalAlignment="Center"/>
+            </StackPanel></Viewbox>
+            <StackPanel Name="Nav"/><Border Height="1" Background="#2A323E" Margin="0,16,0,17"/>
+            <TextBlock Text="分组" Foreground="#9CA8B9" Margin="10,0,0,9"/><StackPanel Name="Groups"/>
+          </StackPanel></ScrollViewer>
+        </DockPanel>
+      </Border>
+      <Grid Grid.Column="1" Margin="28,29,21,12">
+        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
+        <DockPanel LastChildFill="True">
+          <Button Name="Add" DockPanel.Dock="Right" Content="＋  新建设备" Background="#237CF1" BorderBrush="#3388FF" Padding="13,8" VerticalAlignment="Bottom"/>
+          <StackPanel><TextBlock Name="Heading" Text="我的设备" FontSize="34" FontWeight="Bold"/>
+            <TextBlock Text="管理你的远程设备，快速连接到工作与个人电脑。" FontSize="16" Foreground="#A6B0C0" TextWrapping="Wrap" Margin="0,5,8,1"/></StackPanel>
+        </DockPanel>
+        <Grid Grid.Row="1" Margin="0,12,0,12" Height="30"><Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Button Name="HelpPC" Grid.Column="0" HorizontalAlignment="Left" Content="无密码协助" ToolTip="有人在对方电脑前时，用 6 位协助码连接" Padding="9,3" Background="Transparent"/>
+          <Button Name="Tiles" Grid.Column="1" Content="&#xE80A;" FontFamily="Segoe MDL2 Assets" Margin="10,0,0,0" Width="37" Padding="0" ToolTip="卡片视图"/>
+          <Button Name="List" Grid.Column="2" Content="&#xE8FD;" FontFamily="Segoe MDL2 Assets" Margin="5,0,0,0" Width="37" Padding="0" ToolTip="列表视图"/>
+        </Grid>
+        <ScrollViewer Grid.Row="2" Name="Scroller" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <Grid><UniformGrid Name="Cards" Columns="2" VerticalAlignment="Top"/>
+            <StackPanel Name="Empty" Margin="14,35" HorizontalAlignment="Center"><TextBlock Name="EmptyText" FontSize="18" HorizontalAlignment="Center"/>
+              <Button Name="EmptyAction" Content="添加第一台电脑" Margin="0,15,0,0" HorizontalAlignment="Center"/></StackPanel>
+          </Grid>
+        </ScrollViewer>
+      </Grid>
+      <Border Grid.Column="2" BorderBrush="#303744" BorderThickness="1,0,0,0" Background="#0E1219" Padding="22,42,18,16">
+        <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><StackPanel Name="Inspector"/></ScrollViewer>
+      </Border>
+    </Grid>
+    <Grid Grid.Row="2" Name="SessionBody" Visibility="Collapsed"/>
+  </Grid>
+</Window>

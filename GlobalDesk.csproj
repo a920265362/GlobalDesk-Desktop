@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk.WindowsDesktop">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework><OutputType>WinExe</OutputType><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms>
+    <StartupObject>GlobalDesk.Program</StartupObject><GenerateAssemblyInfo>false</GenerateAssemblyInfo>
+    <EnableDefaultItems>false</EnableDefaultItems><LangVersion>latest</LangVersion><Prefer32Bit>false</Prefer32Bit>
+    <ApplicationIcon>GlobalDesk.ico</ApplicationIcon><ApplicationManifest>app.manifest</ApplicationManifest>
+    <AutoGenerateBindingRedirects>true</AutoGenerateBindingRedirects><GenerateBindingRedirectsOutputType>true</GenerateBindingRedirectsOutputType>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="*.cs" Exclude="Acceptance.cs;WorkspaceChecks.cs"/>
+    <EmbeddedResource Include="Desk.xaml;ConnectionInfo.xaml;GlobalDesk.ico"><LogicalName>%(Filename)%(Extension)</LogicalName></EmbeddedResource>
+    <Content Include="terminal/**/*"><CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory></Content>
+    <Reference Include="System.Security"/><Reference Include="Microsoft.CSharp"/>
+    <Reference Include="MSTSCLib"><HintPath>interop/MSTSCLib.dll</HintPath><Private>true</Private><EmbedInteropTypes>false</EmbedInteropTypes></Reference>
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.3405.78"/>
+    <PackageReference Include="SSH.NET" Version="2026.0.1"/>
+  </ItemGroup>
+</Project>

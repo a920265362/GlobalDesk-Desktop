@@ -1,0 +1,31 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" Title="本机连接信息"
+        Width="500" SizeToContent="Height" ResizeMode="CanMinimize" Background="#0D131D"
+        Foreground="#EEF3F9" FontFamily="Microsoft YaHei UI, Segoe UI" FontSize="14"
+        WindowStartupLocation="CenterScreen" UseLayoutRounding="True">
+  <Window.Resources>
+    <Style TargetType="TextBox"><Setter Property="Background" Value="#192230"/><Setter Property="Foreground" Value="#F0F5FB"/><Setter Property="BorderBrush" Value="#445166"/><Setter Property="Padding" Value="9,6"/><Setter Property="CaretBrush" Value="White"/></Style>
+    <Style TargetType="RadioButton"><Setter Property="Foreground" Value="#E8EEF7"/><Setter Property="Margin" Value="0,0,22,0"/><Setter Property="VerticalContentAlignment" Value="Center"/></Style>
+    <Style TargetType="Button"><Setter Property="Padding" Value="12,7"/><Setter Property="Foreground" Value="White"/><Setter Property="Background" Value="#28384E"/><Setter Property="Cursor" Value="Hand"/><Setter Property="Template"><Setter.Value><ControlTemplate TargetType="Button"><Border Background="{TemplateBinding Background}" CornerRadius="6" Padding="{TemplateBinding Padding}"><ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/></Border><ControlTemplate.Triggers><Trigger Property="IsMouseOver" Value="True"><Setter Property="Opacity" Value=".88"/></Trigger></ControlTemplate.Triggers></ControlTemplate></Setter.Value></Setter></Style>
+  </Window.Resources>
+  <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+    <StackPanel Margin="24,18,24,22">
+      <TextBlock Text="本机连接信息" FontSize="24" FontWeight="SemiBold"/>
+      <TextBlock Name="Machine" Foreground="#AEBBD0" Margin="0,4,0,14"/>
+      <Border Background="#182332" CornerRadius="7" Padding="10"><DockPanel>
+        <Button Name="OpenSettings" DockPanel.Dock="Right" Content="系统设置" Margin="8,0,0,0"/>
+        <TextBlock Name="RdpState" TextWrapping="Wrap" VerticalAlignment="Center"/>
+      </DockPanel></Border>
+      <StackPanel Orientation="Horizontal" Margin="0,18,0,9"><RadioButton Name="Lan" IsChecked="True" Content="同一局域网"/><RadioButton Name="Away" Content="异地 / 跨国"/></StackPanel>
+      <TextBlock Name="ScopeHint" Foreground="#B8C4D4" TextWrapping="Wrap" Margin="0,0,0,9"/>
+      <DockPanel><Button Name="Refresh" DockPanel.Dock="Right" Content="刷新" Margin="8,0,0,0"/><ComboBox Name="Addresses" MinHeight="34" VerticalContentAlignment="Center"/></DockPanel>
+      <TextBox Name="ManualAddress" Visibility="Collapsed" Margin="0,7,0,0" ToolTip="填写另一台电脑可以访问的 IP 或主机名"/>
+      <TextBlock Text="远程桌面端口" Margin="0,12,0,4"/><TextBox Name="Port"/>
+      <TextBlock Text="允许远程登录的 Windows 账号" Margin="0,12,0,4"/><TextBox Name="Account"/>
+      <TextBlock Text="已填入当前登录账号。使用其他账号时可在此修改。密码由连接方在自己的电脑上输入。" TextWrapping="Wrap" Foreground="#AEBBD0" Margin="0,6,0,12"/>
+      <Button Name="CopyCard" Content="复制连接信息" Background="#2278ED" Height="39"/>
+      <Button Name="ReceiveAssist" Content="没有登录密码？接收一次性协助" HorizontalAlignment="Left" Background="Transparent" Margin="0,7,0,0"/>
+      <TextBlock Name="Feedback" Foreground="#A6CFFF" Margin="0,6,0,0" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+    </StackPanel>
+  </ScrollViewer>
+</Window>

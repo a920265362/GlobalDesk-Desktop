@@ -1,0 +1,146 @@
+name: Build Windows installer
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['**.cs', '**.csproj', 'build.ps1', 'assets/**', 'terminal/**', 'tests/**', '**.xaml', '**.iss', '**.ico', '**.manifest', 'tests/ssh-loopback.sh', '.github/workflows/build-windows.yml']
+permissions:
+  contents: read
+jobs:
+  build:
+    outputs:
+      ssh_args: ${{ steps.verify.outputs.ssh_args }}
+    runs-on: windows-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compile desktop application and acceptance harness
+        shell: pwsh
+        run: |
+          ./build.ps1 -NoInstaller
+          $fx = "$env:SystemRoot\Microsoft.NET\Framework64\v4.0.30319"
+          $csc = Join-Path $fx csc.exe
+          $refs = @("/r:$fx\WPF\PresentationFramework.dll", "/r:$fx\WPF\PresentationCore.dll", "/r:$fx\WPF\WindowsBase.dll", "/r:System.Xaml.dll", "/r:System.Core.dll", "/r:System.Xml.dll")
+          Copy-Item appdist/GlobalDesk.exe.config appdist/Acceptance.exe.config
+          & $csc /nologo /target:exe /codepage:65001 /out:appdist/Acceptance.exe /r:appdist/GlobalDesk.exe @refs Acceptance.cs
+          if ($LASTEXITCODE) { throw 'Acceptance harness compilation failed' }
+      - name: Check application controls and render real homepage with sample devices
+        id: verify
+        shell: pwsh
+        run: |
+          if (!(Test-Path "$env:SystemRoot\System32\OpenSSH\ssh.exe")) {
+            Add-WindowsCapability -Online -Name OpenSSH.Client~~~~0.0.1.0 -ErrorAction Stop | Out-Null
+          }
+          .\appdist\Acceptance.exe
+          if ($LASTEXITCODE -or !(Test-Path GlobalDesk-home.png)) { throw 'Application checks failed' }
+          "ssh_args=$(Get-Content -Raw ssh-test-args.txt)" >> $env:GITHUB_OUTPUT
+      - name: Exercise embedded tabs and SSH file transfers
+        shell: pwsh
+        run: |
+          dotnet build tests/WorkspaceChecks.csproj -c Release -o appdist
+          if ($LASTEXITCODE) { throw 'Workspace test compilation failed' }
+          python -m pip install --disable-pip-version-check -q paramiko==4.0.0
+          if ($LASTEXITCODE) { throw 'Test fixture install failed' }
+          python tests/ssh-fixture.py appdist/WorkspaceChecks.exe
+          if ($LASTEXITCODE) { throw 'Embedded workspace checks failed' }
+      - name: Build installer and test install and uninstall
+        if: ${{ !cancelled() && steps.verify.outcome == 'success' }}
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (!(Test-Path $iscc)) { throw 'Expected Inno Setup 6 on Windows runner' }
+          & $iscc GlobalDesk.iss
+          if ($LASTEXITCODE) { throw 'Installer build failed' }
+          $target = Join-Path $env:RUNNER_TEMP 'GlobalDesk-InstallCheck'
+          $p = Start-Process .\release\GlobalDesk_Setup.exe -ArgumentList "/VERYSILENT","/SUPPRESSMSGBOXES","/NORESTART","/TASKS=desktopicon",("/DIR=`"$target`"") -Wait -PassThru
+          if ($p.ExitCode -or !(Test-Path "$target\GlobalDesk.exe")) { throw 'Install failed' }
+          if ((Get-FileHash "$target\GlobalDesk.exe").Hash -ne (Get-FileHash appdist/GlobalDesk.exe).Hash) { throw 'Installed file differs' }
+          $shortcutPath = Join-Path ([Environment]::GetFolderPath('DesktopDirectory')) 'GlobalDesk.lnk'
+          if (!(Test-Path $shortcutPath)) { throw 'Desktop shortcut missing' }
+          $shortcut = (New-Object -ComObject WScript.Shell).CreateShortcut($shortcutPath)
+          if ($shortcut.TargetPath -ne "$target\GlobalDesk.exe") { throw 'Incorrect shortcut target' }
+          $icon = Join-Path $target 'GlobalDesk-1.5.ico'
+          if (($shortcut.IconLocation -split ',')[0].Trim('"') -ne $icon -or !(Test-Path $icon)) { throw 'Desktop icon mismatch' }
+          if ((Get-FileHash $icon).Hash -ne (Get-FileHash GlobalDesk.ico).Hash) { throw 'Installed icon differs' }
+          $app = Start-Process $shortcut.TargetPath -PassThru
+          $ready = $false
+          for ($i=0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 250
+            $app.Refresh()
+            if ($app.HasExited) { break }
+            if ($app.MainWindowTitle -eq 'GlobalDesk' -and (Test-Path "$env:LOCALAPPDATA\GlobalDesk\local-info-seen")) { $ready = $true; break }
+          }
+          if (!$ready) {
+            Add-Type -AssemblyName UIAutomationClient
+            $dialog = [System.Windows.Automation.AutomationElement]::FromHandle($app.MainWindowHandle)
+            if ($dialog) {
+              $dialog.FindAll([System.Windows.Automation.TreeScope]::Descendants,[System.Windows.Automation.Condition]::TrueCondition) | ForEach-Object { Write-Host $_.Current.Name }
+            }
+            throw 'Installed application did not finish opening its main window'
+          }
+          if (!$app.CloseMainWindow() -or !$app.WaitForExit(10000)) { throw 'Installed application did not close normally' }
+          if (!(Test-Path "$env:LOCALAPPDATA\GlobalDesk\local-info-seen")) { throw 'First launch marker missing' }
+          $probe = Start-Process .\GlobalDesk_GetInfo.exe -PassThru
+          $ready = $false
+          for ($i=0; $i -lt 40; $i++) {
+            Start-Sleep -Milliseconds 250
+            $probe.Refresh()
+            if ($probe.HasExited) { break }
+            if ($probe.MainWindowTitle -eq '本机连接信息') { $ready = $true; break }
+          }
+          if (!$ready) { throw 'Portable information window did not open' }
+          if (!$probe.CloseMainWindow() -or !$probe.WaitForExit(10000)) { throw 'Portable helper did not close normally' }
+          $p = Start-Process "$target\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
+          if ($p.ExitCode -or (Test-Path "$target\GlobalDesk.exe")) { throw 'Uninstall failed' }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GlobalDesk-Windows
+          path: |
+            release/GlobalDesk_Setup.exe
+            GlobalDesk_GetInfo.exe
+            GlobalDesk.ico
+            GlobalDesk-home.png
+            GlobalDesk-login.png
+            GlobalDesk-workspace.png
+          if-no-files-found: error
+
+  linux-login:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify a real login to an isolated Linux OpenSSH server
+        env:
+          GLOBALDESK_TEST_SSH_ARGS: ${{ needs.build.outputs.ssh_args }}
+        run: |
+          if [[ ! -x /usr/sbin/sshd ]]; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends openssh-server
+          fi
+          bash tests/ssh-loopback.sh
+
+  release:
+    needs: [build, linux-login]
+    if: github.repository == 'a920265362/GlobalDesk-Desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.8.0-rc.1')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: GlobalDesk-Windows
+          path: package
+      - name: Publish the verified candidate and SHA-256 checksums
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          cd package
+          mv release/GlobalDesk_Setup.exe GlobalDesk_1.8_Setup.exe
+          files=(GlobalDesk_1.8_Setup.exe GlobalDesk_GetInfo.exe GlobalDesk-home.png GlobalDesk-workspace.png)
+          sha256sum "${files[@]}" > SHA256SUMS.txt
+          gh release create v1.8.0-rc.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --prerelease --title 'GlobalDesk 1.8 RC1 · 远程桌面与 SSH 工作台' \
+            --notes-file ../docs/release-1.8.md "${files[@]}" SHA256SUMS.txt

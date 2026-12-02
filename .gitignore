@@ -1,0 +1,16 @@
+appdist/
+interop/
+obj/
+bin/
+release/
+assets/node_modules/
+terminal/xterm.js
+terminal/xterm.css
+terminal/addon-fit.js
+terminal/*-LICENSE.txt
+*.exe
+*.user
+*.pfx
+*.pem
+*.ppk
+devices.xml
