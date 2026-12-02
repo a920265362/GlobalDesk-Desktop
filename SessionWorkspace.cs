@@ -36,7 +36,13 @@ namespace GlobalDesk {
         }
         internal void Open(Device device) {
             var existing=open.FirstOrDefault(t=>t.Device.Id==device.Id);
-            if(existing!=null){Show(existing);return;}
+            if(existing!=null){
+                Show(existing);
+                if(!SameEndpoint(existing.Device,device)){
+                    existing.Device=device.Copy();Start(existing);
+                }
+                return;
+            }
             var tab=new Tab {Device=device.Copy(),Page=new Grid()};
             var header=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,6,0)};
             tab.Select=new Button {Content=device.Name,ToolTip=device.Protocol+" · "+device.Host,MaxWidth=190};
@@ -47,9 +53,15 @@ namespace GlobalDesk {
             open.Add(tab);tabs.Children.Add(header);body.Children.Add(tab.Page);
             Show(tab);Start(tab);
         }
+        static bool SameEndpoint(Device a,Device b){
+            return String.Equals(a.Protocol,b.Protocol,StringComparison.OrdinalIgnoreCase) &&
+                String.Equals(a.Host,b.Host,StringComparison.OrdinalIgnoreCase) && a.Port==b.Port &&
+                String.Equals(a.User,b.User,StringComparison.Ordinal) && String.Equals(a.IdentityFile,b.IdentityFile,StringComparison.Ordinal);
+        }
         void Start(Tab tab) {
             if(tab.Session!=null){tab.Session.Dispose();tab.Session=null;}
             tab.Page.Children.Clear();
+            tab.Select.Content=tab.Device.Name;tab.Select.ToolTip=tab.Device.Protocol+" · "+tab.Device.Host;
             var frame=new DockPanel();
             var actions=new StackPanel {Orientation=Orientation.Horizontal,Margin=new Thickness(10,5,8,5)};
             var retry=new Button {Content="重新连接"};retry.Click+=delegate{
@@ -61,7 +73,7 @@ namespace GlobalDesk {
             var outside=new Button {Content="系统客户端",Margin=new Thickness(6,0,0,0)};
             outside.Click+=delegate {try {profiles.Connect(tab.Device);}catch(Exception ex){MessageBox.Show(window,ex.Message,"GlobalDesk");}};
             actions.Children.Add(retry);actions.Children.Add(outside);
-            var target=new TextBlock {Text=tab.Device.Name+"   ·   "+tab.Device.Host+":"+tab.Device.Port,Margin=new Thickness(15,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+            var target=new TextBlock {Text=tab.Device.Name+"   ·   "+tab.Device.Protocol+"   ·   "+tab.Device.Host+":"+tab.Device.Port,Margin=new Thickness(15,0,0,0),VerticalAlignment=VerticalAlignment.Center};
             actions.Children.Add(target);DockPanel.SetDock(actions,Dock.Top);frame.Children.Add(actions);tab.Page.Children.Add(frame);
             try {
                 tab.Session=SshSession.IsServer(tab.Device)

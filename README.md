@@ -12,15 +12,13 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 
 ## 下载 / Download
 
-**[直接下载当前公开测试版 Windows 安装包（1.8 RC1，5.2 MB）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_1.8_Setup.exe)**
-
-[备用下载（仓库文件）](https://github.com/a920265362/GlobalDesk-Desktop/raw/refs/heads/main/GlobalDesk_1.8_Setup.exe) · [免安装连接信息工具](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk_GetInfo.exe) · [本版说明与 SHA-256 校验值](https://github.com/a920265362/GlobalDesk-Desktop/releases/tag/v1.8.0-rc.1)
+**[下载 Windows 安装包 / Download Windows installer](https://github.com/a920265362/GlobalDesk-Desktop/releases)**
 
 [全部版本](https://github.com/a920265362/GlobalDesk-Desktop/releases) · [使用许可](LICENSE) · [第三方组件](THIRD-PARTY.md)
 
-![GlobalDesk 设备主页](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-home.png)
+![GlobalDesk 设备主页（RC1 界面参考）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-home.png)
 
-> 当前公开下载为候选测试版本（release candidate），不是所有 Windows 环境均已实机验证。后续公开版本请以 Releases 为准。Current public download is a release candidate; check Releases for new public versions.
+> 公开发布为候选测试版本（release candidate），请以 Releases 中实际可用的安装包为准。Public builds are release candidates; use the available installer in Releases.
 
 ## 核心功能 / Features
 
@@ -29,8 +27,8 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 | Windows 远程桌面 | Embedded Remote Desktop (RDP) |
 | Linux 服务器管理 | SSH terminal with password or private-key authentication |
 | 远程文件上传下载 | SFTP file browser, upload and download |
-| 多标签会话 | Multiple connection tabs and device homepage |
-| 本地设备分组与收藏 | Device groups, favorites and recent connections |
+| 多标签会话 | Multiple connection tabs, full-width SSH terminal and device homepage |
+| 本地设备分组与收藏 | Editable device groups, favorites and recent connections |
 | 本地凭据保护 | Windows Credential Manager and DPAPI |
 | 本机连接信息工具 | Portable connection information helper |
 | 系统客户端备用入口 | Native Windows RDP and OpenSSH fallback |
@@ -39,8 +37,8 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 
 ## 安装 / Installation
 
-1. 点击上方「直接下载 Windows 安装包」，双击 `GlobalDesk_1.8_Setup.exe` 安装。已有旧版的用户可直接升级，设备数据保存在当前用户的本地目录。
-2. 在 Windows 10/11 上使用 .NET Framework 4.8。内嵌 SSH 终端需要 Microsoft Edge WebView2 Runtime。系统 SSH 入口使用 Windows 可选功能中的 OpenSSH 客户端。
+1. 点击上方「直接下载 Windows 安装包」，双击 Releases 中的 EXE 安装。已有旧版的用户可直接升级，设备数据保存在当前用户的本地目录。
+2. 在 64 位 Windows 10/11 上使用 .NET Framework 4.8。内嵌 SSH 终端需要 Microsoft Edge WebView2 Runtime。系统 SSH 入口使用 Windows 可选功能中的 OpenSSH 客户端。
 3. 启动后点「新建设备」。首次打开时，左下角会显示本机连接信息，之后可展开复制。
 
 ## 连接方式
@@ -49,7 +47,7 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 | --- | --- |
 | Windows 电脑或 Windows Server | 在被连接电脑上启用远程桌面，复制本机连接信息。回到控制端粘贴，填写获准登录的账号与密码。双击卡片打开桌面标签页。Windows 家庭版可通过快速助手接收有人值守的协助。 |
 | Linux / VPS | 新建 Linux 服务器，或粘贴一条登录命令，例如 `ssh -p 2222 ops@vps.example.com`。支持直接连接的密码和私钥认证。首次连接需与服务器管理方核对 SHA-256 主机指纹。 |
-| 传输文件 | SSH 登录后，右侧显示 SFTP 目录。双击目录进入，选文件可下载，上传按钮可选本地文件。上传遇到同名文件时会提示改名。服务器需要启用 SFTP 子系统。 |
+| 传输文件 | SSH 登录后，点击「文件管理」展开 SFTP 目录。双击目录进入，选文件可下载，上传按钮可选本地文件。上传遇到同名文件时会提示改名。服务器需要启用 SFTP 子系统。 |
 | 无密码但有人在电脑前 | 选择「无密码协助」。双方使用 Windows 快速助手，由受助方输入协助码并确认。 |
 | 系统 SSH 代理、跳板或特殊登录流程 | 使用设备详情或标签页中的「系统客户端」。系统 OpenSSH 会读取自己的配置。 |
 | 异地或跨国 | 使用双方专用网络中可达的地址或已有的服务器入口。程序沿用现有网络路由。 |
@@ -63,7 +61,7 @@ GlobalDesk is a Windows desktop client for managing Remote Desktop (RDP), Linux 
 
 ### 终端与远程文件
 
-![GlobalDesk SSH 终端和 SFTP 文件区](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-workspace.png)
+![GlobalDesk SSH 终端和 SFTP 文件区（RC1 界面参考）](https://github.com/a920265362/GlobalDesk-Desktop/releases/download/v1.8.0-rc.1/GlobalDesk-workspace.png)
 
 ## 构建与测试
 
@@ -83,7 +81,7 @@ GitHub Actions 使用 Windows 测试设备编辑、凭据切换、SSH 参数、�
 
 ## English quick start
 
-1. Download the Windows installer from [Releases](https://github.com/a920265362/GlobalDesk-Desktop/releases). Install .NET Framework 4.8 and Microsoft Edge WebView2 Runtime if required.
+1. Download the Windows installer from [Releases](https://github.com/a920265362/GlobalDesk-Desktop/releases). Requires 64-bit Windows 10/11. Install .NET Framework 4.8 and Microsoft Edge WebView2 Runtime if required.
 2. Add a Windows RDP device or a Linux SSH server. The target must be reachable and you must have permission to connect.
 3. Enter the host, port and account; save credentials locally if needed. Verify the SSH host fingerprint on first connection.
 4. Open a connection tab. For Linux, use SFTP to browse and transfer files. For advanced network configurations, try the native system client.

@@ -12,6 +12,7 @@ DefaultDirName={localappdata}\Programs\GlobalDesk
 DefaultGroupName=GlobalDesk
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
+ArchitecturesAllowed=x64compatible
 OutputDir=release
 OutputBaseFilename=GlobalDesk_Setup
 SetupIconFile=GlobalDesk.ico

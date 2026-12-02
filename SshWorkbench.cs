@@ -14,6 +14,8 @@ using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using Microsoft.Win32;
 using Renci.SshNet;
+using Renci.SshNet.Common;
+using System.Net.Sockets;
 
 namespace GlobalDesk {
     internal sealed class SshWorkbench : ISessionView {
@@ -38,6 +40,10 @@ namespace GlobalDesk {
         readonly SemaphoreSlim fileLock=new SemaphoreSlim(1);
         readonly BlockingCollection<string> input=new BlockingCollection<string>(512);
         readonly Button connect;
+        readonly Button toggleFiles;
+        readonly GridSplitter split;
+        readonly ColumnDefinition fileColumn,splitColumn;
+        bool filesVisible;
         WorkspaceLogin auth;
         SshClient ssh;
         ShellStream shell;
@@ -56,18 +62,25 @@ namespace GlobalDesk {
         static TextBlock Label(string s){return new TextBlock{Text=s,VerticalAlignment=VerticalAlignment.Center};}
         public SshWorkbench(Window owner,Device device,string root,Action opened) {
             this.owner=owner;this.device=device.Copy();this.root=root;this.opened=opened;
-            view.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(3,GridUnitType.Star)});
-            view.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(5)});
-            view.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star),MinWidth=235});
+            view.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            splitColumn=new ColumnDefinition{Width=new GridLength(0)};view.ColumnDefinitions.Add(splitColumn);
+            fileColumn=new ColumnDefinition{Width=new GridLength(0)};view.ColumnDefinitions.Add(fileColumn);
             view.Children.Add(terminalArea);
-            var split=new GridSplitter {Width=5,HorizontalAlignment=HorizontalAlignment.Stretch,Background=new SolidColorBrush(Color.FromRgb(45,54,68))};
+            split=new GridSplitter {Width=5,HorizontalAlignment=HorizontalAlignment.Stretch,Background=new SolidColorBrush(Color.FromRgb(45,54,68)),Visibility=Visibility.Collapsed};
+            files.Visibility=Visibility.Collapsed;
             Grid.SetColumn(split,1);view.Children.Add(split);Grid.SetColumn(files,2);view.Children.Add(files);
             user.Text=String.IsNullOrWhiteSpace(device.User)?Environment.UserName:device.User;
             login.Children.Add(Label("账号"));login.Children.Add(user);
             login.Children.Add(Label(String.IsNullOrEmpty(device.IdentityFile)?"密码":"私钥口令"));login.Children.Add(password);
             login.Children.Add(remember);connect=Button("登录",()=>Connect(false));connect.Name="WorkspaceLogin";login.Children.Add(connect);
             password.KeyDown+=delegate(object s,KeyEventArgs e){if(e.Key==Key.Enter){e.Handled=true;Connect(false);}};
-            DockPanel.SetDock(login,Dock.Top);terminalArea.Children.Add(login);DockPanel.SetDock(state,Dock.Top);terminalArea.Children.Add(state);
+            DockPanel.SetDock(login,Dock.Top);terminalArea.Children.Add(login);
+            var statusBar=new DockPanel{Margin=new Thickness(8,3,8,3)};
+            toggleFiles=Button("文件管理",ToggleFiles);toggleFiles.Name="ToggleRemoteFiles";toggleFiles.IsEnabled=false;
+            toggleFiles.ToolTip="显示或隐藏 SFTP 文件管理";
+            DockPanel.SetDock(toggleFiles,Dock.Right);statusBar.Children.Add(toggleFiles);
+            state.Margin=new Thickness(4,4,8,4);state.VerticalAlignment=VerticalAlignment.Center;statusBar.Children.Add(state);
+            DockPanel.SetDock(statusBar,Dock.Top);terminalArea.Children.Add(statusBar);
             terminalArea.Children.Add(web);
             DockPanel.SetDock(path,Dock.Top);files.Children.Add(path);DockPanel.SetDock(fileActions,Dock.Top);files.Children.Add(fileActions);
             fileActions.Children.Add(Button("上级",()=>LoadDir(directory+"/..")));
@@ -76,11 +89,28 @@ namespace GlobalDesk {
             fileActions.IsEnabled=false;DockPanel.SetDock(transfer,Dock.Bottom);files.Children.Add(transfer);files.Children.Add(entries);
             entries.MouseDoubleClick+=delegate{var item=entries.SelectedItem as Row;if(item==null)return;if(item.Directory)LoadDir(item.FullName);else if(item.Regular)Download();};
             user.TextChanged+=delegate{recalled=null;remember.IsChecked=false;};
+            login.Visibility=Visibility.Collapsed;
             state.Text="正在加载本地终端…";connect.IsEnabled=false;
+        }
+        void ToggleFiles(){
+            if(disposed||!started)return;
+            filesVisible=!filesVisible;
+            fileColumn.MinWidth=filesVisible?235:0;
+            fileColumn.Width=filesVisible?new GridLength(300):new GridLength(0);
+            splitColumn.Width=new GridLength(filesVisible?5:0);
+            files.Visibility=split.Visibility=filesVisible?Visibility.Visible:Visibility.Collapsed;
+            toggleFiles.Content=filesVisible?"收起文件":"文件管理";
+            if(filesVisible && directory==null)LoadDir(null);
+            if(!filesVisible)web.Focus();
         }
         public FrameworkElement View {get{return view;}}
         public async void Begin() {
             try {
+                try {recalled=WorkspaceLogin.Recall(root,device,user.Text);}
+                catch(IOException){recalled=null;}
+                catch(UnauthorizedAccessException){recalled=null;}
+                remember.IsChecked=recalled!=null;
+                if(recalled!=null)state.Text="已读取保存的凭据，正在初始化终端…";
                 var env=await CoreWebView2Environment.CreateAsync(null,Path.Combine(root,"webview"));
                 if(disposed)return;
                 await web.EnsureCoreWebView2Async(env);if(disposed)return;
@@ -95,7 +125,11 @@ namespace GlobalDesk {
                 core.DownloadStarting+=(s,e)=>e.Cancel=true;
                 core.WebMessageReceived+=Receive;
                 web.Source=new Uri(Page);
-            } catch(Exception ex){if(!disposed)state.Text="无法加载终端，请检查 Microsoft Edge WebView2 运行时，或使用系统客户端。 "+ex.GetBaseException().Message;}
+            } catch(Exception ex){if(!disposed){
+                var cause=ex.GetBaseException();
+                state.Text="本地终端初始化失败，尚未尝试 SSH 登录。请检查 WebView2 运行时或使用系统客户端。"+(cause.HResult==unchecked((int)0x8007000B)?" 检测到程序或 DLL 架构不匹配。":"")+" "+cause.Message;
+                recalled=null;password.Clear();login.Visibility=Visibility.Collapsed;
+            }}
         }
         void Receive(object sender,CoreWebView2WebMessageReceivedEventArgs e) {
             if(disposed || e.Source!=Page)return;
@@ -103,10 +137,11 @@ namespace GlobalDesk {
             if(msg=="BOOT_FAILED" && !ready){state.Text="无法加载本地终端组件，请重新安装 GlobalDesk 或使用系统客户端。";return;}
             if(msg=="READY" && !ready){
                 ready=true;connect.IsEnabled=true;
-                try {recalled=WorkspaceLogin.Recall(root,device,user.Text);}catch(IOException){recalled=null;}
-                remember.IsChecked=recalled!=null;
-                state.Text="输入此服务器的登录信息，或使用上方系统客户端。";
-                if(recalled!=null||!String.IsNullOrEmpty(device.IdentityFile))Connect(true);
+                if(recalled!=null||!String.IsNullOrEmpty(device.IdentityFile)){
+                    state.Text="正在使用已保存的登录信息…";Connect(true);
+                }else{
+                    login.Visibility=Visibility.Visible;state.Text="未找到当前服务器的已保存凭据，请输入登录信息，或在设备详情中保存。";
+                }
             }else if(msg.StartsWith("I") && shell!=null) {
                 if(!input.TryAdd(msg.Substring(1)))state.Text="终端输入过快，请稍后再试。";
             }else if(msg.StartsWith("R")){
@@ -119,13 +154,16 @@ namespace GlobalDesk {
         async void Connect(bool automatic) {
             if(!ready||connecting||started||disposed)return;
             string account=user.Text.Trim();if(account.Length==0){state.Text="请输入登录账号。";return;}
+            if(!String.IsNullOrEmpty(device.IdentityFile)&&!File.Exists(device.IdentityFile)){state.Text="登录失败：找不到已选私钥，请返回设备详情重新选择文件。";return;}
             string secret=automatic?recalled:password.Password;bool save=remember.IsChecked==true;
             connecting=true;login.IsEnabled=false;state.Text="正在验证服务器并登录…";
             var credentials=new WorkspaceLogin(root,device,account,secret,question=>owner.Dispatcher.Invoke(()=>!disposed &&
                 MessageBox.Show(owner,"首次连接，请与服务器控制台核对主机指纹。\n\n"+question+"\n\n指纹一致并信任这台服务器？","确认 SSH 主机",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)==MessageBoxResult.Yes));
             SshClient client=null;ShellStream stream=null;int width=cols,height=rows;
+            string phase="SSH 认证";
             try {
                 client=await Task.Run(()=>credentials.OpenShell());if(disposed)return;
+                phase="终端会话初始化";state.Text="SSH 认证成功，正在启动终端…";
                 stream=await Task.Run(()=>client.CreateShellStream("xterm-256color",(uint)width,(uint)height,0,0,65536));if(disposed)return;
                 auth=credentials;ssh=client;shell=stream;started=true;
                 login.Visibility=Visibility.Collapsed;state.Text="已连接 · "+account+"@"+device.Host;
@@ -134,13 +172,31 @@ namespace GlobalDesk {
                 var active=shell;
                 reader=Task.Run(()=>ReadTerminal(active));
                 writer=Task.Run(()=>WriteTerminal(active));
-                LoadDir(null);web.Focus();
+                toggleFiles.IsEnabled=true;web.Focus();
             }catch(Exception ex){
-                if(!disposed){state.Text="登录失败。"+ex.GetBaseException().Message;recalled=null;password.Clear();password.Focus();}
+                if(!disposed){
+                    state.Text="登录失败（"+phase+"）。"+ExplainConnectionError(ex);
+                    bool ask=!automatic || recalled==null || ex is SshAuthenticationException || ex.GetBaseException() is SshAuthenticationException;
+                    login.Visibility=ask?Visibility.Visible:Visibility.Collapsed;
+                    recalled=null;password.Clear();if(ask)password.Focus();
+                }
             }finally{
                 if(!started){if(stream!=null)stream.Dispose();if(client!=null)client.Dispose();credentials.Dispose();}
                 connecting=false;if(!disposed)login.IsEnabled=true;
             }
+        }
+        internal static string ExplainConnectionError(Exception error) {
+            var ex=error.GetBaseException();
+            string hint="";
+            if(ex is SshAuthenticationException || error is SshAuthenticationException)
+                hint="服务器拒绝认证，请核对 SSH 用户名、密码或私钥口令。";
+            else if(ex is SshOperationTimeoutException || ex is TimeoutException || error is SshOperationTimeoutException)
+                hint="连接超时，请检查网络和 SSH 端口。";
+            else if(ex is SocketException)
+                hint="网络连接未建立，请核对 IP、端口及网络路由。";
+            else if(ex is FileNotFoundException)
+                hint="找不到私钥文件，请重新选择。";
+            return hint+(hint.Length>0?"\n":"")+ex.Message;
         }
         void ReadTerminal(ShellStream active) {
             var bytes=new byte[16384];try {

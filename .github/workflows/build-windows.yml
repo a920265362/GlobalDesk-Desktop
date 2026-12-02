@@ -22,7 +22,7 @@ jobs:
           $csc = Join-Path $fx csc.exe
           $refs = @("/r:$fx\WPF\PresentationFramework.dll", "/r:$fx\WPF\PresentationCore.dll", "/r:$fx\WPF\WindowsBase.dll", "/r:System.Xaml.dll", "/r:System.Core.dll", "/r:System.Xml.dll")
           Copy-Item appdist/GlobalDesk.exe.config appdist/Acceptance.exe.config
-          & $csc /nologo /target:exe /codepage:65001 /out:appdist/Acceptance.exe /r:appdist/GlobalDesk.exe @refs Acceptance.cs
+          & $csc /nologo /target:exe /platform:x64 /codepage:65001 /out:appdist/Acceptance.exe /r:appdist/GlobalDesk.exe @refs Acceptance.cs
           if ($LASTEXITCODE) { throw 'Acceptance harness compilation failed' }
       - name: Check application controls and render real homepage with sample devices
         id: verify
@@ -90,6 +90,16 @@ jobs:
           }
           if (!$ready) { throw 'Portable information window did not open' }
           if (!$probe.CloseMainWindow() -or !$probe.WaitForExit(10000)) { throw 'Portable helper did not close normally' }
+          # Exercise SSH/SFTP from the actual installed directory without copying application DLLs.
+          $loader = Join-Path $target 'WebView2Loader.dll'
+          $bytes = [IO.File]::ReadAllBytes($loader)
+          $pe = [BitConverter]::ToInt32($bytes,60)
+          if ([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664) { throw 'Installed WebView2 loader is not x64' }
+          if ((Get-FileHash $loader).Hash -ne (Get-FileHash appdist/WebView2Loader.dll).Hash) { throw 'Installed WebView2 loader differs' }
+          Copy-Item appdist/WorkspaceChecks.exe,appdist/WorkspaceChecks.exe.config $target
+          python tests/ssh-fixture.py "$target\WorkspaceChecks.exe"
+          if ($LASTEXITCODE) { throw 'Installed SSH/SFTP workspace checks failed' }
+          Remove-Item "$target\WorkspaceChecks.exe","$target\WorkspaceChecks.exe.config"
           $p = Start-Process "$target\unins000.exe" -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART' -Wait -PassThru
           if ($p.ExitCode -or (Test-Path "$target\GlobalDesk.exe")) { throw 'Uninstall failed' }
       - uses: actions/upload-artifact@v4
@@ -119,28 +129,35 @@ jobs:
             sudo apt-get install -y --no-install-recommends openssh-server
           fi
           bash tests/ssh-loopback.sh
+      - uses: actions/download-artifact@v4
+        with:
+          name: GlobalDesk-Windows
+          path: verified-package
+      - name: Publish installer only after all acceptance checks
+        uses: actions/upload-artifact@v4
+        with:
+          name: GlobalDesk-Setup
+          path: verified-package/release/GlobalDesk_Setup.exe
+          if-no-files-found: error
 
   release:
     needs: [build, linux-login]
-    if: github.repository == 'a920265362/GlobalDesk-Desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.8.0-rc.1')
+    if: github.repository == 'a920265362/GlobalDesk-Desktop' && github.event_name == 'push' && startsWith(github.event.head_commit.message, 'Release v1.8.0-rc.29')
     runs-on: ubuntu-latest
     permissions:
       contents: write
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: GlobalDesk-Windows
-          path: package
-      - name: Publish the verified candidate and SHA-256 checksums
+          name: GlobalDesk-Setup
+          path: verified-installer
+      - name: Publish verified public installer
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          cd package
-          mv release/GlobalDesk_Setup.exe GlobalDesk_1.8_Setup.exe
-          files=(GlobalDesk_1.8_Setup.exe GlobalDesk_GetInfo.exe GlobalDesk-home.png GlobalDesk-workspace.png)
-          sha256sum "${files[@]}" > SHA256SUMS.txt
-          gh release create v1.8.0-rc.1 --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
-            --prerelease --title 'GlobalDesk 1.8 RC1 · 远程桌面与 SSH 工作台' \
-            --notes-file ../docs/release-1.8.md "${files[@]}" SHA256SUMS.txt
+          cd verified-installer
+          test -s GlobalDesk_Setup.exe
+          checksum="$(sha256sum GlobalDesk_Setup.exe | cut -d ' ' -f 1)"
+          printf 'GlobalDesk 1.8 RC29 / Windows x64\n\nIncludes editable protocols and SSH ports, saved credentials, full-width SSH terminal with optional SFTP, group renaming, and RDP display fixes.\n\nAutomated Windows installation and SSH/SFTP checks must pass before publication. RDP behavior may vary across Windows versions; live dynamic resolution and third-party antivirus compatibility are not certified.\n\nSHA-256: %s\n' "$checksum" > release-notes.md
+          gh release create v1.8.0-rc.29 GlobalDesk_Setup.exe --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "GlobalDesk 1.8 RC29 - Windows x64" --notes-file release-notes.md

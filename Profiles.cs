@@ -115,8 +115,24 @@ namespace GlobalDesk {
                 && String.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase);
         }
         static bool SameLogin(Device a, Device b) {
-            return String.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase)
+            return String.Equals(a.Protocol,b.Protocol,StringComparison.OrdinalIgnoreCase)
+                && String.Equals(a.Host, b.Host, StringComparison.OrdinalIgnoreCase)
                 && a.Port == b.Port && String.Equals(a.User, b.User, StringComparison.OrdinalIgnoreCase);
+        }
+        public void RenameGroup(string previous,string name) {
+            name=(name??"").Trim();
+            if(name.Length==0 || name.Length>50 || name.Any(Char.IsControl))
+                throw new ArgumentException("请输入 1 到 50 字的分组名称。");
+            if(name=="全部设备" || name=="收藏设备" || name=="最近连接")
+                throw new ArgumentException("该名称是系统保留名称，请换一个。");
+            if(String.Equals(previous,name,StringComparison.Ordinal))return;
+            if(Items.Any(d=>String.Equals(d.Region??"",name,StringComparison.Ordinal)))
+                throw new ArgumentException("该分组名称已存在，请换一个，或逐个移动设备。");
+            var next=Items.Select(d=>{
+                if(!String.Equals(d.Region??"",previous,StringComparison.Ordinal))return d;
+                var copy=d.Copy();copy.Region=name;return copy;
+            }).ToList();
+            Store(next);
         }
         public void Remove(Device d) { Store(Items.Where(x => x.Id != d.Id).ToList()); }
         public void Connect(Device d) {
@@ -147,7 +163,7 @@ namespace GlobalDesk {
             Directory.CreateDirectory(sessions);
             string body = "full address:s:" + host + ":" + d.Port.ToString(CultureInfo.InvariantCulture)
                 + "\r\nusername:s:" + (d.User ?? "") + "\r\nauthentication level:i:2\r\nenablecredsspsupport:i:1\r\n";
-            if (d.PromptOnConnect) body += "prompt for credentials:i:1\r\n";
+            body += d.PromptOnConnect ? "prompt for credentials:i:1\r\n" : "prompt for credentials:i:0\r\n";
             // An already-starting client can still be opening its file when the user
             // changes the same device. Give each configuration its own immutable path.
             string fingerprint;
@@ -180,6 +196,28 @@ namespace GlobalDesk {
         [DllImport("advapi32.dll",EntryPoint="CredWriteW",ExactSpelling=true,CharSet=CharSet.Unicode,SetLastError=true)]
         [return:MarshalAs(UnmanagedType.Bool)]
         static extern bool Write(ref Credential credential,uint flags);
+
+        [DllImport("advapi32.dll",EntryPoint="CredReadW",ExactSpelling=true,CharSet=CharSet.Unicode,SetLastError=true)]
+        [return:MarshalAs(UnmanagedType.Bool)]
+        static extern bool Read(string target,uint type,uint flags,out IntPtr credential);
+        [DllImport("advapi32.dll",ExactSpelling=true)]
+        static extern void CredFree(IntPtr credential);
+
+        // Only recall a credential for the selected RDP host and exact saved account.
+        // Never inspect unrelated vault entries, and never export the secret to a file.
+        internal static string Recall(Device device) {
+            if(device==null || device.PromptOnConnect || !String.Equals(device.Protocol,"RDP",StringComparison.OrdinalIgnoreCase)
+                || String.IsNullOrWhiteSpace(device.Host) || String.IsNullOrWhiteSpace(device.User))return null;
+            IntPtr ptr;
+            if(!Read("TERMSRV/"+device.Host,1,0,out ptr))return null;
+            try {
+                var entry=(Credential)Marshal.PtrToStructure(ptr,typeof(Credential));
+                if(!String.Equals(entry.UserName,device.User,StringComparison.OrdinalIgnoreCase)
+                    || entry.CredentialBlob==IntPtr.Zero || entry.CredentialBlobSize==0
+                    || entry.CredentialBlobSize>2560 || entry.CredentialBlobSize%2!=0)return null;
+                return Marshal.PtrToStringUni(entry.CredentialBlob,(int)(entry.CredentialBlobSize/2));
+            }finally{CredFree(ptr);}
+        }
 
         public static void Store(string host,string user,SecureString password) {
             var entry=new Credential {Type=1, Persist=2, TargetName="TERMSRV/"+host,

@@ -111,19 +111,28 @@ namespace GlobalDesk {
             else if(section!="全部设备") q=q.Where(d=>section==(d.Region??""));
             return q.ToList();
         }
-        void NavItem(StackPanel parent,string label,string glyph,int count) {
+        void NavItem(StackPanel parent,string label,string glyph,int count,bool isGroup=false) {
             var row=new DockPanel();
             var counter=new Border {Background=B("#202936"),CornerRadius=new CornerRadius(5),Padding=new Thickness(8,2,8,2),Child=T(count.ToString(),12,Muted)};
             DockPanel.SetDock(counter,Dock.Right); row.Children.Add(counter);
             var icon=Glyph(glyph,17,Text);icon.Margin=new Thickness(0,0,12,0);row.Children.Add(icon);row.Children.Add(T(label,15,Text,label==section));
             var b=Btn(row,()=>{section=label;Render();});b.HorizontalContentAlignment=HorizontalAlignment.Stretch;
-            b.Background=label==section?B("#19314C"):Brushes.Transparent;b.BorderThickness=Zero;b.Height=41;b.Margin=new Thickness(0,1,0,1);parent.Children.Add(b);
+            b.Background=label==section?B("#19314C"):Brushes.Transparent;b.BorderThickness=Zero;b.Height=41;b.Margin=new Thickness(0,1,0,1);
+            if(isGroup){
+                b.ToolTip="右键或按 F2 重命名分组";
+                var menu=new ContextMenu();
+                var rename=new MenuItem{Header="重命名分组",Name="RenameGroup"};
+                rename.Click+=delegate{Guard(()=>RenameGroup(label));};
+                menu.Items.Add(rename);b.ContextMenu=menu;
+                b.KeyDown+=delegate(object sender,KeyEventArgs e){if(e.Key==Key.F2){e.Handled=true;Guard(()=>RenameGroup(label));}};
+            }
+            parent.Children.Add(b);
         }
         public void Render() {
             var nav=Find<StackPanel>("Nav");nav.Children.Clear();
             NavItem(nav,"全部设备","\uE7F8",profiles.Items.Count);NavItem(nav,"收藏设备","\uE734",profiles.Items.Count(x=>x.Favorite));NavItem(nav,"最近连接","\uE823",profiles.Items.Count(x=>!String.IsNullOrEmpty(x.Last)));
             var groups=Find<StackPanel>("Groups");groups.Children.Clear();
-            foreach(var g in profiles.Items.GroupBy(d=>d.Region??"").OrderBy(g=>g.Key)) NavItem(groups,g.Key,"\uE8B7",g.Count());
+            foreach(var g in profiles.Items.GroupBy(d=>d.Region??"").OrderBy(g=>g.Key)) NavItem(groups,g.Key,"\uE8B7",g.Count(),true);
             Find<TextBlock>("Heading").Text=section=="全部设备"?"我的设备":section;
             var rows=Visible();
             var selected=rows.FirstOrDefault(d=>d.Id==chosen)??rows.FirstOrDefault();
@@ -135,6 +144,25 @@ namespace GlobalDesk {
             Find<TextBlock>("EmptyText").Text=profiles.Items.Count==0?"还没有保存的设备":"没有匹配的设备";
             Find<Button>("EmptyAction").Visibility=profiles.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
             Details(selected);
+        }
+        void RenameGroup(string oldName) {
+            var dialog=Dialog("重命名分组",380);
+            var form=new StackPanel{Margin=new Thickness(22)};
+            dialog.Content=form;
+            var name=Field(form,"分组名称",oldName);name.Name="GroupName";name.MaxLength=50;
+            var hint=T("保存后将同步修改该分组内所有设备的分组名称，连接信息保持不变。",12,Muted);
+            hint.TextWrapping=TextWrapping.Wrap;hint.Margin=new Thickness(0,8,0,14);form.Children.Add(hint);
+            var save=Btn("保存分组",()=>{
+                try{
+                    string updated=name.Text.Trim();
+                    profiles.RenameGroup(oldName,updated);
+                    if(section==oldName)section=updated;
+                    dialog.DialogResult=true;
+                }catch(Exception ex){MessageBox.Show(dialog,ex.Message,"无法重命名");}
+            });
+            save.Name="SaveGroup";save.IsDefault=true;save.Height=38;save.Background=Blue;form.Children.Add(save);
+            dialog.ContentRendered+=delegate{name.Focus();name.SelectAll();};
+            if(dialog.ShowDialog()==true)Render();
         }
         void Favorite(Device d) {Guard(()=>{var copy=d.Copy();copy.Favorite=!d.Favorite;profiles.Save(copy);Render();});}
         void Connect(Device d) {
@@ -182,7 +210,7 @@ namespace GlobalDesk {
             key.Children.Add(Glyph(glyph,15,Muted));var name=T(label,13,Muted);name.Margin=new Thickness(11,0,0,0);key.Children.Add(name);grid.Children.Add(key);
             var field=new Border{Background=Input,BorderBrush=Line,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(6),Padding=new Thickness(10,0,6,0),Height=43};
             var content=new DockPanel();
-            if(extra!=null){var btn=Btn(Glyph(actionGlyph,14,Muted),()=>Guard(extra),label=="地址"?"复制地址":"编辑"+label);btn.Name=label=="密码"?"ChangeLoginPassword":label=="账号"?"ChangeLoginUser":"CopyAddress";btn.Padding=new Thickness(6);btn.Background=Brushes.Transparent;btn.BorderThickness=Zero;DockPanel.SetDock(btn,Dock.Right);content.Children.Add(btn);}
+            if(extra!=null){var btn=Btn(Glyph(actionGlyph,14,Muted),()=>Guard(extra),label=="地址"?"复制地址":"编辑"+label);btn.Name=label=="密码"?"ChangeLoginPassword":label=="账号"?"ChangeLoginUser":label=="协议"?"ChangeProtocol":"CopyAddress";btn.Padding=new Thickness(6);btn.Background=Brushes.Transparent;btn.BorderThickness=Zero;DockPanel.SetDock(btn,Dock.Right);content.Children.Add(btn);}
             var text=T(value,13,Text);text.ToolTip=value;content.Children.Add(text);field.Child=content;Grid.SetColumn(field,1);grid.Children.Add(field);parent.Children.Add(grid);
         }
         void Details(Device d) {
@@ -210,7 +238,11 @@ namespace GlobalDesk {
                 if(work!=null) DetailRow(view,"密码","\uE72E","设置或更改",()=>Edit(d,"password"),"\uE70F");
             }
             else DetailRow(view,"密码","\uE72E",rdp?"设置或更改":"—",rdp?(Action)(()=>Edit(d,"password")):null,"\uE70F");
-            DetailRow(view,"协议","\uE839",d.Protocol);
+            DetailRow(view,"协议","\uE839",d.Protocol,(rdp || server)?(Action)(()=>Edit(d,"protocol")):null,"\uE70F");
+            if(rdp && d.Port==22){
+                var warning=T("当前使用 RDP 协议和 22 端口。如果这是 Linux 服务器，请点击协议旁的编辑按钮切换到 SSH。",12,Muted);
+                warning.TextWrapping=TextWrapping.Wrap;warning.Margin=new Thickness(0,0,0,8);view.Children.Add(warning);
+            }
             var connect=Btn(server?"打开 SSH 终端":"▷   连接设备",()=>Connect(d));connect.Name="StartSession";connect.Background=Blue;connect.BorderThickness=Zero;connect.Height=42;connect.Margin=new Thickness(0,9,0,10);connect.IsEnabled=rdp || server;view.Children.Add(connect);
             if(work!=null && (rdp || server)) {
                 var external=Btn("用系统客户端打开",()=>Guard(()=>{profiles.Connect(d);Render();}));
@@ -231,13 +263,18 @@ namespace GlobalDesk {
             return "在要连接的电脑上，从 GlobalDesk 左下角展开「本机连接信息」，或双击免安装的 GlobalDesk 取连接信息工具。同一网络可直接复制；异地先接入同一专用网络，再选择组网地址。回到这里点「粘贴连接信息」。";
         }
         void Edit(Device old,string focus="name") {
-            var d=old==null?new Device():old.Copy();var f=Dialog(old==null?"新建设备":"编辑设备",465);
+            var d=old==null?new Device():old.Copy();
+            if(old==null && section!="全部设备" && section!="收藏设备" && section!="最近连接")d.Region=section;
+            var f=Dialog(old==null?"新建设备":"编辑设备",465);
             var form=new StackPanel{Margin=new Thickness(24,16,24,22)};f.Content=new ScrollViewer{Content=form,VerticalScrollBarVisibility=ScrollBarVisibility.Auto};
             bool wasServer=SshSession.IsServer(d);
             var kind=new ComboBox {Name="DeviceKind",Height=34,Margin=new Thickness(0,0,0,7),VerticalContentAlignment=VerticalAlignment.Center};
             kind.Items.Add("Windows 电脑 · 远程桌面");kind.Items.Add("Linux 服务器 · SSH");
             kind.SelectedIndex=wasServer?1:0;
-            if(old==null) form.Children.Add(kind);
+            if(old==null || wasServer || String.Equals(d.Protocol,"RDP",StringComparison.OrdinalIgnoreCase) || d.Protocol==QuickAssist.Protocol){
+                var kindLabel=T("设备类型 / 连接协议",13,Muted);kindLabel.Margin=new Thickness(0,0,0,5);
+                form.Children.Add(kindLabel);form.Children.Add(kind);
+            }
             var name=Field(form,"设备名称（例如：家里的电脑）",d.Name);var host=Field(form,"连接地址（IP 或电脑名称）",d.Host);
             var guide=Btn("如何获取地址？",()=>MessageBox.Show(f,AddressGuide(),"获取连接地址"));guide.HorizontalAlignment=HorizontalAlignment.Left;guide.Foreground=B("#82BEFF");guide.Background=Brushes.Transparent;guide.BorderThickness=Zero;guide.Padding=new Thickness(0,8,0,8);form.Children.Add(guide);
             name.Name="DeviceName";host.Name="DeviceHost";
@@ -318,7 +355,8 @@ namespace GlobalDesk {
                             if(String.IsNullOrWhiteSpace(name.Text) || name.Text==host.Text) name.Text=server.Name;
                             if(host.Text!=server.Host || user.Text!=server.User || port.Text!=server.Port.ToString()) {identity="";refreshKey();}
                             host.Text=server.Host;user.Text=server.User;port.Text=server.Port.ToString();password.Clear();
-                            feedback.Text="已填入 SSH 地址、端口和账号，核对后保存。";
+                            if(!String.IsNullOrEmpty(server.IdentityFile)){identity=server.IdentityFile;refreshKey();}
+                            feedback.Text=String.IsNullOrEmpty(server.IdentityFile)?"已填入 SSH 地址、端口和账号，核对后保存。":"已填入 SSH 地址、端口、账号和私钥路径，核对后保存。";
                             feedback.Visibility=Visibility.Visible;return;
                         }
                         if(serverMode && !pasted.StartsWith("GlobalDesk"))
@@ -334,7 +372,7 @@ namespace GlobalDesk {
                 });
                 paste.Name="PasteCard";paste.HorizontalAlignment=HorizontalAlignment.Left;paste.Margin=new Thickness(0,0,0,4);
                 kind.SelectionChanged+=delegate {paste.Content=kind.SelectedIndex==1?"粘贴 SSH 命令":"粘贴连接信息";};
-                form.Children.Insert(1,paste);form.Children.Insert(2,feedback);
+                form.Children.Insert(2,paste);form.Children.Insert(3,feedback);
             }
             var actions=new DockPanel();
             if(old!=null){var remove=Btn("删除设备",()=>Guard(()=>{if(MessageBox.Show(f,"删除这条设备记录？Windows 单独保存的登录凭据将保留。","GlobalDesk",MessageBoxButton.YesNo)!=MessageBoxResult.Yes)return;profiles.Remove(old);f.DialogResult=true;}));remove.Margin=new Thickness(0,0,8,0);DockPanel.SetDock(remove,Dock.Left);actions.Children.Add(remove);}
@@ -352,7 +390,7 @@ namespace GlobalDesk {
                 chosen=d.Id;section="全部设备";f.DialogResult=true;
             } catch(Exception ex){MessageBox.Show(f,ex.Message,"无法保存");}});
             save.Name="SaveDevice";save.Background=Blue;save.Height=40;save.IsDefault=true;actions.Children.Add(save);form.Children.Add(actions);
-            f.ContentRendered+=delegate {if(focus=="password"&&(rdp || wasServer))password.Focus();else if(focus=="user")user.Focus();else name.Focus();};
+            f.ContentRendered+=delegate {if(focus=="protocol")kind.Focus();else if(focus=="password"&&(rdp || wasServer))password.Focus();else if(focus=="user")user.Focus();else name.Focus();};
             try { f.ShowDialog(); } finally { password.Clear();Render(); }
         }
         HostInfo RefreshLocal() {

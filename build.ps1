@@ -21,6 +21,16 @@ if ($LASTEXITCODE) { throw 'Desktop compilation failed' }
 Copy-Item LICENSE,THIRD-PARTY.md appdist/
 $assets = Get-Content obj/project.assets.json -Raw | ConvertFrom-Json
 $pkgRoot = @($assets.packageFolders.psobject.Properties.Name)[0]
+# Ship exactly the x64 native loader beside the x64 application. Validate its PE header.
+$webPackage = Join-Path $pkgRoot 'microsoft.web.webview2/1.0.3405.78'
+$loader = Get-ChildItem $webPackage -Filter WebView2Loader.dll -Recurse -File |
+  Where-Object { $_.FullName -match '[\\/](win-x64|x64)[\\/]' } | Select-Object -First 1
+if (!$loader) { throw 'x64 WebView2 loader missing from SDK' }
+Copy-Item $loader.FullName appdist/WebView2Loader.dll -Force
+$bytes = [IO.File]::ReadAllBytes((Resolve-Path appdist/WebView2Loader.dll).Path)
+$pe = [BitConverter]::ToInt32($bytes,60)
+if ([BitConverter]::ToUInt16($bytes,$pe+4) -ne 0x8664) { throw 'Incorrect WebView2 loader architecture' }
+Write-Host 'Verified x64 WebView2 native loader'
 foreach ($lib in $assets.libraries.psobject.Properties) {
   if ($lib.Value.type -ne 'package') { continue }
   $src = Join-Path $pkgRoot $lib.Value.path

@@ -233,6 +233,34 @@ public static class Acceptance {
                 Check(Named<ComboBox>(w,"DeviceKind").SelectedIndex==1 && Named<TextBox>(w,"DeviceHost").Text=="2001:db8::1"
                     && Named<TextBox>(w,"LoginUser").Text=="alex","SSH command switches the initial Windows form to IPv6 server mode");
             });
+            // Regression: an existing device created with RDP and port 22 must be editable to SSH.
+            Editor(Control<Button>(desk,"Add"),w=>{
+                Named<TextBox>(w,"DeviceName").Text="Protocol conversion fixture";
+                Named<TextBox>(w,"DeviceHost").Text="192.0.2.45";
+                Named<TextBox>(w,"DevicePort").Text="22";
+                Named<TextBox>(w,"LoginUser").Text="fixture";
+                Click(Named<Button>(w,"SaveDevice"));
+            });
+            var old=profiles.Items.Single(x=>x.Name=="Protocol conversion fixture");
+            Check(old.Protocol=="RDP" && old.Port==22,"legacy misconfigured device reproduced");
+            inspector=Control<StackPanel>(desk,"Inspector");
+            Editor(Named<Button>(inspector,"ChangeProtocol"),w=>{
+                var mode=Named<ComboBox>(w,"DeviceKind");
+                Check(mode!=null && mode.IsVisible && mode.SelectedIndex==0,"existing device exposes its protocol selector");
+                mode.SelectedIndex=1;
+                Check(Named<TextBox>(w,"DevicePort").Text=="22","switching existing RDP profile to SSH defaults to port 22");
+                Click(Named<Button>(w,"SaveDevice"));
+            });
+            var converted=new Profiles(root,sent.Add).Items.Single(x=>x.Id==old.Id);
+            Check(converted.Protocol=="SSH" && converted.Port==22 && converted.Host==old.Host && converted.User==old.User,"editing persists SSH protocol without replacing the device");
+            Click(Named<Button>(Control<StackPanel>(desk,"Inspector"),"StartSession"));
+            Check(sent.Last().FileName.EndsWith(@"\OpenSSH\ssh.exe",StringComparison.OrdinalIgnoreCase),"converted profile opens SSH, not RDP");
+            Editor(Named<Button>(Control<StackPanel>(desk,"Inspector"),"ChangeProtocol"),w=>{
+                Named<ComboBox>(w,"DeviceKind").SelectedIndex=0;
+                Check(Named<TextBox>(w,"DevicePort").Text=="3389","switching back to RDP defaults to port 3389");
+                Click(Named<Button>(w,"SaveDevice"));
+            });
+            Check(profiles.Items.Single(x=>x.Id==old.Id).Protocol=="RDP","existing SSH profile can switch back to RDP");
         } finally {Clipboard.Clear();}
     }
     [STAThread] public static int Main(){
@@ -275,6 +303,23 @@ public static class Acceptance {
             cards=Control<UniformGrid>(desk,"Cards");
             Check(desk.Window.FindName("Search")==null,"search box removed");
             var groups=Control<StackPanel>(desk,"Groups");
+            var renameSource=reloaded.Items.Single(d=>d.Region=="美国");
+            var beforeGroup=renameSource.Copy();beforeGroup.Region="未分组";reloaded.Save(beforeGroup);
+            desk.Render();
+            var ungrouped=groups.Children.OfType<Button>().Single(b=>((TextBlock)((DockPanel)b.Content).Children[2]).Text=="未分组");
+            Click(ungrouped);
+            Exception groupError=null;
+            Dispatcher.CurrentDispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle,new Action(()=>{
+                var dialog=Application.Current.Windows.OfType<Window>().Single(w=>w.Owner!=null);
+                try{Named<TextBox>(dialog,"GroupName").Text="美国";Click(Named<Button>(dialog,"SaveGroup"));}
+                catch(Exception ex){groupError=ex;}finally{if(dialog.IsVisible)dialog.Close();}
+            }));
+            ((MenuItem)ungrouped.ContextMenu.Items[0]).RaiseEvent(new RoutedEventArgs(MenuItem.ClickEvent));
+            if(groupError!=null)throw groupError;
+            var groupReload=new Profiles(root,sent.Add).Items.Single(d=>d.Id==beforeGroup.Id);
+            Check(groupReload.Region=="美国" && groupReload.Host==beforeGroup.Host && groupReload.Port==beforeGroup.Port && groupReload.User==beforeGroup.User && groupReload.Protocol==beforeGroup.Protocol,
+                "renaming ungrouped devices persists and preserves connection settings");
+            Check(Control<TextBlock>(desk,"Heading").Text=="美国","renamed group remains selected");
             Click(groups.Children.OfType<Button>().First(b=>((TextBlock)((DockPanel)b.Content).Children[2]).Text=="美国"));
             Check(cards.Children.Count==1,"region filter without search");
             var inspector=Control<StackPanel>(desk,"Inspector");
