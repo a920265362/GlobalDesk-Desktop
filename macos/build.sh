@@ -16,7 +16,7 @@ cp ../LICENSE "$app/Contents/Resources/LICENSE"
 plutil -lint "$app/Contents/Info.plist"
 codesign --force --sign - "$app"
 codesign --verify --strict --verbose=2 "$app"
-lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/GlobalDesk"
+lipo "$app/Contents/MacOS/GlobalDesk" -verify_arch arm64 x86_64
 ln -s /Applications "$out/stage/Applications"
 hdiutil create -volname "GlobalDesk" -srcfolder "$out/stage" -format UDZO -ov "$out/GlobalDesk-macOS.dmg"
 hdiutil verify "$out/GlobalDesk-macOS.dmg"

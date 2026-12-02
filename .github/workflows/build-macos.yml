@@ -24,7 +24,7 @@ jobs:
           app="$RUNNER_TEMP/GlobalDesk.app"
           ditto "$mountpoint/GlobalDesk.app" "$app"
           codesign --verify --strict "$app"
-          lipo -verify_arch arm64 x86_64 "$app/Contents/MacOS/GlobalDesk"
+          lipo "$app/Contents/MacOS/GlobalDesk" -verify_arch arm64 x86_64
           "$app/Contents/MacOS/GlobalDesk" --self-test
           marker="$RUNNER_TEMP/globaldesk-ui-ready"
           open -n "$app" --args --ui-smoke "$marker"
